@@ -37,7 +37,7 @@ section,article,aside{border-radius:12px;border-color:#dbe4e9}
 <select id=mode><option value=auto>自动识别</option><option value=raw>原始坐标 · X / Y</option><option value=ring>按文件顺序重建同心圆</option></select>
 <p id=layout></p><hr><label><input type=checkbox checked id=labels> 标注测量值</label>
 <p role=alert id=msg></p><hr>
-<details id="guide"><summary>使用说明与计算方法</summary><p>导入仪器 CSV 或 Excel（.xlsx、.xls、.xlsm）。也可复制含标题、X、Y、Z 表头的数据后读取剪贴板。Excel 取首张匹配的工作表。椭偏 Z 为膜厚，单位取自表头或标题，cm 坐标乘 10 转为 mm。</p><p>自动直径按离圆心最远的有效测点推断，取能覆盖测点的最小预设直径。若未测到边缘，请手动核对。直径仅改变显示边界。</p><p>每次导入一片样品。读取 Sample ID 前两项或 X、Y 列，坐标未标单位时按 mm 读取。自动模式识别中心及逐圈增加的规则测序，遇到角度异常时按每圈从右侧逆时针重建。请核对仪器测序，其他布局可选原始坐标。</p><p>同心圆按角度和半径线性插值，最外圈向边缘延伸。散点采用反距离平方加权。圆点为测量值，连续颜色为估计值。无效行不参与统计。标准差按样本标准差计算（分母 n−1），标准差均匀性 Uniformity_StdDev 为 ±(样本标准差 / 平均值) × 100%。少于两个有效点时两项均显示 —，平均值为零时均匀性显示 —。半极差比为 (最大−最小)/(最大+最小)。</p><p>RsC (Ω/sq) 为方块电阻。体电阻率 ρ 的单位为 Ω·cm。</p></details>
+<details id="guide"><summary>使用说明与计算方法</summary><p>导入仪器 CSV 或 Excel（.xlsx、.xls、.xlsm）。也可复制含标题、X、Y、Z 表头的数据后读取剪贴板。Excel 取首张匹配的工作表。椭偏 Z 为膜厚，单位取自表头或标题，cm 坐标乘 10 转为 mm。</p><p>自动直径按离圆心最远的有效测点推断，取能覆盖测点的最小预设直径。若未测到边缘，请手动核对。直径仅改变显示边界。</p><p>每次导入一片样品。读取 Sample ID 前两项或 X、Y 列，坐标未标单位时按 mm 读取。自动模式识别中心及逐圈增加的规则测序，遇到角度异常时按每圈从右侧逆时针重建。请核对仪器测序，其他布局可选原始坐标。</p><p>同心圆按角度和半径线性插值，最外圈向边缘延伸。椭偏测点能按角度分层时，按实测半径线性插值，角向采用保形三次插值，最外层向边缘延伸。其他散点采用反距离平方加权。圆点为测量值，连续颜色为估计值。无效行不参与统计。标准差按样本标准差计算（分母 n−1），标准差均匀性 Uniformity_StdDev 为 ±(样本标准差 / 平均值) × 100%。少于两个有效点时两项均显示 —，平均值为零时均匀性显示 —。半极差比为 (最大−最小)/(最大+最小)。</p><p>RsC (Ω/sq) 为方块电阻。体电阻率 ρ 的单位为 Ω·cm。</p></details>
 </aside><section><div class=row><h1 id=title>晶圆分布图</h1><button id=save disabled>导出 PNG</button></div>
 <canvas id=map width=2400 height=2040 aria-label="晶圆分布及色标"></canvas>
 <p id=hint aria-live=polite></p>
@@ -119,8 +119,65 @@ function position(data){
 }
 
 const colors=['ec00ef','9000ff','2500ed','005fff','00eaff','00ff88','13f400','eaff00','ffac00','ff5700','ec0000'].map(s=>s.match(/../g).map(v=>parseInt(v,16)))
-function heat(R,groups,min,max){
- let off=document.createElement('canvas'),n=groups?1000:Math.max(160,Math.min(780,Math.floor(Math.sqrt(35000000/points.length))))
+// Match repeated azimuths from the outside in. Keep measured radii and angles.
+function polarSurface(data){
+ const center=data.filter(p=>p.r<1e-7)
+ if(center.length!==1||data.length<5)return null
+ const rays=[]
+ for(const p of data.filter(p=>p.r>=1e-7).sort((a,b)=>b.r-a.r)){
+  const a=Math.atan2(p.y,p.x)
+  let ray=rays.find(g=>Math.cos(g[0].a-a)>Math.cos(.004))
+  if(!ray){ray=[];rays.push(ray)}
+  if(ray.length&&ray.at(-1).r-p.r<.01)return null
+  ray.push({a,r:p.r,v:p.v})
+ }
+ const layers=[]
+ for(let k=0;;k++){
+  const g=rays.map(ray=>ray[k]).filter(Boolean).sort((p,q)=>p.a-q.a)
+  if(!g.length)break
+  if(g.length<4)return null
+  const step=tau/g.length
+  for(let i=0;i<g.length;i++){
+   let p=g[i],q=g[(i+1)%g.length],h=(q.a-p.a+tau)%tau
+   if(Math.abs(h-step)>step*.12)return null
+   p.h=h;p.slope=(q.v-p.v)/h
+  }
+  for(let i=0;i<g.length;i++){
+   let p=g[i],l=g[(i+g.length-1)%g.length].slope
+   p.m=l*p.slope<=0?0:2*l*p.slope/(l+p.slope)
+  }
+  layers.unshift(g)
+ }
+ function segment(g,a){
+  let lo=0,hi=g.length
+  while(lo<hi){let mid=(lo+hi)>>1;if(g[mid].a<=a)lo=mid+1;else hi=mid}
+  return lo?lo-1:g.length-1
+ }
+ function fraction(p,a){return (a<p.a?a-p.a+tau:a-p.a)/p.h}
+ // Two linear radius profiles can cross only if their order changes at a knot.
+ for(const g of layers)for(const knot of g){
+  let last=0
+  for(const layer of layers){
+   let i=segment(layer,knot.a),p=layer[i],q=layer[(i+1)%layer.length]
+   const radius=p.r+(q.r-p.r)*fraction(p,knot.a)
+   if(radius<=last)return null
+   last=radius
+  }
+ }
+ return (a,r)=>{
+  let prevR=0,prevV=center[0].v
+  for(const g of layers){
+   const i=segment(g,a),p=g[i],q=g[(i+1)%g.length],t=fraction(p,a),u=1-t
+   const radius=p.r+(q.r-p.r)*t
+   const value=p.v+(q.v-p.v)*t*t*(3-2*t)+p.h*t*u*(u*p.m-t*q.m)
+   if(r<=radius)return prevV+(value-prevV)*(r-prevR)/(radius-prevR)
+   prevR=radius;prevV=value
+  }
+  return prevV
+ }
+}
+function heat(R,groups,min,max,surface){
+ let off=document.createElement('canvas'),n=groups||surface?1000:Math.max(160,Math.min(780,Math.floor(Math.sqrt(35000000/points.length))))
  off.width=off.height=n
  let b=off.getContext('2d'),img=b.createImageData(n,n)
  function angular(g,f){
@@ -130,7 +187,8 @@ function heat(R,groups,min,max){
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   let x=((i+.5)*2/n-1)*R,y=(1-(j+.5)*2/n)*R,r=Math.sqrt(x*x+y*y),v=0
   if(r>R)continue
-  if(groups){
+  if(surface)v=surface(Math.atan2(y,x),r)
+  else if(groups){
    let f=(Math.atan2(y,x)/tau+1)%1,k=1
    while(k<groups.length&&groups[k][0].r<r)k++
    let g=groups[k-1],h=groups[k]
@@ -187,7 +245,8 @@ function render(error=''){
   if(outer>R+.015)throw Error('测点超出样品，直径需至少 '+(2*outer).toFixed(2)+' mm，请调整尺寸。')
   let vals=points.map(p=>p.v),min=vals.reduce((a,b)=>Math.min(a,b)),max=vals.reduce((a,b)=>Math.max(a,b)),mean=vals.reduce((a,b)=>a+b,0)/vals.length
   let fmt=v=>v.toFixed(digits)
-  heat(R,groups,min,max)
+  const surface=ellips?polarSurface(points):null
+  heat(R,groups,min,max,surface)
   let grad=ctx.createLinearGradient(0,1660,0,340)
   colors.forEach((c,i)=>grad.addColorStop(i/10,'rgb('+c.join(',')+')'))
   ctx.fillStyle=max===min?'#00ff88':grad;ctx.fillRect(72,340,46,1320)
@@ -214,7 +273,7 @@ function render(error=''){
     placed.push({x,y,half});text(label,x,y,font,true)
    }
   }
-  let method=groups?'极坐标插值':'反距离加权'
+  let method=surface?'极坐标插值（实测半径）':groups?'极坐标插值':'反距离加权'
   text((simulated?'模拟示例 · ':'')+metric+' ('+unit+')    ·    Ø '+R*2+' mm    ·    '+points.length+' 点    ·    '+method+( $('layout').textContent.startsWith('按')?'（重建）':''),1365,1990,42)
   const sd=vals.length>1?Math.sqrt(vals.reduce((sum,v)=>sum+(v-mean)**2,0)/(vals.length-1)):NaN
   const uniform=mean!==0&&Number.isFinite(sd)?'± '+(100*sd/Math.abs(mean)).toFixed(rs?2:1)+'%':'—'
