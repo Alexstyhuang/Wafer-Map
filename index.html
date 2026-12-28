@@ -6,7 +6,9 @@
 header,main,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}header{background:#122e39;color:white;padding:17px max(4%,(100% - 1180px)/2)}header b{font-size:21px;letter-spacing:.3px}header span{font-size:13px;color:#bad6d7}i{display:inline-block;width:23px;height:23px;border:2px solid #6be3cb;border-radius:50%;vertical-align:-4px;margin-right:10px;box-shadow:inset 0 0 0 4px #122e39,inset 0 0 0 6px #6be3cb}
 main{max-width:1212px;padding:0 16px;margin:26px auto;align-items:stretch;gap:20px}aside,section{background:white;border:1px solid #dce4e8;border-radius:12px;padding:24px;min-width:0}aside{width:310px;flex:none}section{flex:1}h1,h2,p{margin:0}h1{font-size:20px;overflow-wrap:anywhere}h2{font-size:16px;margin:22px 0 9px}button,select,input[type=number]{font:inherit;border:1px solid #c7d4da;background:white;color:inherit;border-radius:7px;padding:10px;width:100%;cursor:pointer}button:hover,select:hover{border-color:#007468}button:disabled{opacity:.45;cursor:default}#open{background:#007468;color:white;font-weight:600;border:0;padding:13px}#save{width:auto;white-space:nowrap;color:#00695f;font-weight:600}small,p,footer,summary{font-size:13px;color:#536c78}p{margin-top:9px;overflow-wrap:anywhere}label{cursor:pointer}nav{display:flex;background:#edf2f4;border-radius:8px;padding:4px}nav button{border:0;background:transparent;padding:8px 0;font-size:14px}nav [aria-pressed=true]{background:white;color:#00695f;box-shadow:0 1px 4px #1233;font-weight:650}hr{border:0;border-top:1px solid #e4eaee;margin:21px 0}summary{cursor:pointer;color:#00695f}canvas{width:100%;max-width: min(100%,75vh);display:block;margin:auto}#msg{color:#a53512;font-weight:600}footer{border-top:1px solid #e1e8ed;padding-top:16px;display:grid;grid-template-columns:repeat(4,1fr);text-align:center}strong{display:block;font:600 21px/1.7 system-ui;color:#173443;font-variant-numeric:tabular-nums}#hint{text-align:center;min-height:28px}#demo{padding:4px;border:none;color:#007468;font-size:13px;margin-top:6px}#mm{margin-top:6px}
 @media(max-width:780px){main{display:block;margin:12px auto;padding:0 9px}aside,section{width:100%;padding:15px;margin-bottom:12px}header span{font-size:11px}h2{margin-top:12px}hr{margin:12px 0}strong{font-size:16px}footer{gap:4px}canvas{max-width:100%}h1{font-size:16px}}
-header a{color:white;text-decoration:none;border:1px solid #769299;padding:6px 13px;border-radius:6px;font-size:14px}header a:hover,header a:focus-visible{background:#23505c}header span{margin-left:auto}@media(max-width:550px){header span{display:none}}</style>
+header a{color:white;text-decoration:none;border:1px solid #769299;padding:6px 13px;border-radius:6px;font-size:14px}header a:hover,header a:focus-visible{background:#23505c}header span{margin-left:auto}@media(max-width:550px){header span{display:none}}footer{row-gap:14px;font-variant-numeric:tabular-nums}footer strong{font-size:clamp(16px,1.5vw,20px)}
+@media(max-width:1050px){footer{grid-template-columns:repeat(2,1fr)}}
+</style>
 <header><b><i></i>Wafer Map</b><span>本地处理 · 文件不会上传</span><a href="https://alexstyhuang.github.io/">← 返回主页</a></header>
 <main><aside>
 <input hidden type=file id=file accept=".csv,.txt,.tsv"><button id=open>＋　导入仪器 CSV</button>
@@ -20,11 +22,11 @@ header a{color:white;text-decoration:none;border:1px solid #769299;padding:6px 1
 <select id=mode><option value=auto>自动识别</option><option value=raw>原始坐标 · Sample ID</option><option value=ring>按文件顺序重建同心圆</option></select>
 <p id=layout></p><hr><label><input type=checkbox checked id=labels> 标注测量值</label>
 <p role=alert id=msg></p><hr>
-<details><summary>坐标与计算方法</summary><p>每次导入一片样品。读取 Sample ID 前两项或 X、Y 列，坐标单位为 mm。自动模式识别中心及逐圈增加的规则测序，遇到角度异常时按每圈从右侧逆时针重建。请核对仪器测序，其他布局可选原始坐标。</p><p>同心圆按角度和半径线性插值，最外圈向边缘延伸。散点采用反距离平方加权。圆点为测量值，连续颜色为估计值。无效行不参与统计。半极差比为 (最大−最小)/(最大+最小)。</p><p>RsC (Ω/sq) 为方块电阻。体电阻率 ρ 的单位为 Ω·cm。</p></details>
+<details><summary>坐标与计算方法</summary><p>每次导入一片样品。读取 Sample ID 前两项或 X、Y 列，坐标单位为 mm。自动模式识别中心及逐圈增加的规则测序，遇到角度异常时按每圈从右侧逆时针重建。请核对仪器测序，其他布局可选原始坐标。</p><p>同心圆按角度和半径线性插值，最外圈向边缘延伸。散点采用反距离平方加权。圆点为测量值，连续颜色为估计值。无效行不参与统计。标准差按样本标准差计算（分母 n−1），标准差均匀性 Uniformity_StdDev 为 ±(样本标准差 / 平均值) × 100%。少于两个有效点时两项均显示 —，平均值为零时均匀性显示 —。半极差比为 (最大−最小)/(最大+最小)。</p><p>RsC (Ω/sq) 为方块电阻。体电阻率 ρ 的单位为 Ω·cm。</p></details>
 </aside><section><div class=row><h1 id=title>晶圆分布图</h1><button id=save disabled>导出 PNG</button></div>
 <canvas id=map width=2400 height=2040 aria-label="晶圆分布及色标"></canvas>
 <p id=hint aria-live=polite></p>
-<footer><div>平均值<strong>—</strong></div><div>最小值<strong>—</strong></div><div>最大值<strong>—</strong></div><div>半极差比<strong>—</strong></div></footer></section></main>
+<footer><div>样品直径<strong>—</strong></div><div>最小值<strong>—</strong></div><div>最大值<strong>—</strong></div><div>平均值<strong>—</strong></div><div>标准差<strong>—</strong></div><div>极差<strong>—</strong></div><div>标准差均匀性<strong>—</strong></div><div>半极差比<strong>—</strong></div></footer></section></main>
 <script>
 'use strict'
 const $=id=>document.getElementById(id), C=$('map'), ctx=C.getContext('2d'), tau=Math.PI*2
@@ -115,6 +117,7 @@ function text(s,x,y,size,halo=false){
  if(halo){ctx.lineWidth=6;ctx.strokeStyle='#ffffffef';ctx.strokeText(s,x,y)}
  ctx.fillStyle='#142d39';ctx.fillText(s,x,y)
 }
+let exportRows=[]
 function render(error=''){
  let rs=key==='rs',unit=rs?'Ω/sq':'Å',metric=rs?'方阻 RsC':'膜厚 d',digits=rs?4:1
  $('field').textContent=rs?'RsC (Ω/sq) · 方块电阻':'d (A) · 膜厚，单位 Å'
@@ -153,7 +156,11 @@ function render(error=''){
   }
   let method=groups?'极坐标插值':'反距离加权'
   text((simulated?'模拟示例 · ':'')+metric+' ('+unit+')    ·    Ø '+R*2+' mm    ·    '+points.length+' 点    ·    '+method+( $('layout').textContent.startsWith('按')?'（重建）':''),1365,1990,42)
-  let stats=[mean.toFixed(digits+1),fmt(min),fmt(max),max+min>0?((max-min)/(max+min)*100).toFixed(2)+'%':'—']
+  const sd=vals.length>1?Math.sqrt(vals.reduce((sum,v)=>sum+(v-mean)**2,0)/(vals.length-1)):NaN
+  const uniform=mean!==0&&Number.isFinite(sd)?'± '+(100*sd/Math.abs(mean)).toFixed(rs?2:1)+'%':'—'
+  const measure=v=>Number.isFinite(v)?fmt(v)+' '+unit:'—'
+  const stats=[R*2+' mm',measure(min),measure(max),mean.toFixed(digits+1)+' '+unit,measure(sd),measure(max-min),uniform,max+min>0?((max-min)/(max+min)*100).toFixed(2)+'%':'—']
+  exportRows=['Sample Diameter','Min','Max','Mean','Std.Dev','Range','Uniformity_StdDev'].map((label,i)=>[label,i===3?measure(mean):stats[i]])
   document.querySelectorAll('strong').forEach((e,i)=>e.textContent=stats[i])
   $('hint').textContent=points.length+' 个有效点 / '+rows.length+' 行 · '+method+' · 点击测点查看数值'
   if(points.length<rows.length)$('msg').textContent='已排除 '+(rows.length-points.length)+' 行无效数据或缺失坐标，请核对原文件。'
@@ -199,7 +206,17 @@ C.onclick=e=>{
  if(!p||p[0]>110)return
  let v=p[1];$('hint').textContent='第 '+v.i+' 点 · ('+v.x.toFixed(2)+', '+v.y.toFixed(2)+') mm · '+v.v+(key==='d'?' Å':' Ω/sq')
 }
-$('save').onclick=()=>{let a=document.createElement('a');a.download=name+'_'+(key==='d'?'d':'RsC')+'.png';a.href=C.toDataURL();a.click()}
+$('save').onclick=()=>{let a=document.createElement('a');a.download=name+'_'+(key==='d'?'d':'RsC')+'.png';const out=document.createElement('canvas')
+out.width=C.width;out.height=C.height+580
+const g=out.getContext('2d')
+g.fillStyle='white';g.fillRect(0,0,out.width,out.height);g.drawImage(C,0,0)
+g.font='48px Arial, sans-serif';g.fillStyle='#142d39'
+exportRows.forEach(([label,value],i)=>{
+ const y=C.height+65+i*74
+ g.textAlign='right';g.fillText(label+':',1330,y)
+ g.textAlign='left';g.fillText(value,1390,y)
+})
+a.href=out.toDataURL();a.click()}
 render()
 </script></html>
 
