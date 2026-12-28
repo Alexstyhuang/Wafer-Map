@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wafer Map · 晶圆分布图</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#162e3a;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;accent-color:#007468}
+header,main,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}header{background:#122e39;color:white;padding:17px max(4%,(100% - 1180px)/2)}header b{font-size:21px;letter-spacing:.3px}header span{font-size:13px;color:#bad6d7}i{display:inline-block;width:23px;height:23px;border:2px solid #6be3cb;border-radius:50%;vertical-align:-4px;margin-right:10px;box-shadow:inset 0 0 0 4px #122e39,inset 0 0 0 6px #6be3cb}
+main{max-width:1212px;padding:0 16px;margin:26px auto;align-items:stretch;gap:20px}aside,section{background:white;border:1px solid #dce4e8;border-radius:12px;padding:24px;min-width:0}aside{width:310px;flex:none}section{flex:1}h1,h2,p{margin:0}h1{font-size:20px;overflow-wrap:anywhere}h2{font-size:16px;margin:22px 0 9px}button,select,input[type=number]{font:inherit;border:1px solid #c7d4da;background:white;color:inherit;border-radius:7px;padding:10px;width:100%;cursor:pointer}button:hover,select:hover{border-color:#007468}button:disabled{opacity:.45;cursor:default}#open{background:#007468;color:white;font-weight:600;border:0;padding:13px}#save{width:auto;white-space:nowrap;color:#00695f;font-weight:600}small,p,footer,summary{font-size:13px;color:#536c78}p{margin-top:9px;overflow-wrap:anywhere}label{cursor:pointer}nav{display:flex;background:#edf2f4;border-radius:8px;padding:4px}nav button{border:0;background:transparent;padding:8px 0;font-size:14px}nav [aria-pressed=true]{background:white;color:#00695f;box-shadow:0 1px 4px #1233;font-weight:650}hr{border:0;border-top:1px solid #e4eaee;margin:21px 0}summary{cursor:pointer;color:#00695f}canvas{width:100%;max-width: min(100%,75vh);display:block;margin:auto}#msg{color:#a53512;font-weight:600}footer{border-top:1px solid #e1e8ed;padding-top:16px;display:grid;grid-template-columns:repeat(4,1fr);text-align:center}strong{display:block;font:600 21px/1.7 system-ui;color:#173443;font-variant-numeric:tabular-nums}#hint{text-align:center;min-height:28px}#demo{padding:4px;border:none;color:#007468;font-size:13px;margin-top:6px}#mm{margin-top:6px}
+@media(max-width:780px){main{display:block;margin:12px auto;padding:0 9px}aside,section{width:100%;padding:15px;margin-bottom:12px}header span{font-size:11px}h2{margin-top:12px}hr{margin:12px 0}strong{font-size:16px}footer{gap:4px}canvas{max-width:100%}h1{font-size:16px}}
+</style>
+<header><b><i></i>Wafer Map</b><span>本地处理 · 文件不会上传</span></header>
+<main><aside>
+<input hidden type=file id=file accept=".csv,.txt,.tsv"><button id=open>＋　导入仪器 CSV</button>
+<p id=source>也可将文件拖到页面中</p><button id=demo>查看模拟示例</button>
+<h2>绘图指标</h2><nav><button id=d aria-pressed=true>膜厚 d</button><button id=rs aria-pressed=false>方阻 RsC</button></nav>
+<p id=field></p>
+<h2><label for=size>样品直径</label></h2>
+<select id=size><option value=50.8>2 英寸 · 50.8 mm</option><option value=76.2>3 英寸 · 76.2 mm</option><option value=100>4 英寸 · 100 mm</option><option value=125>5 英寸 · 125 mm</option><option value=150>6 英寸 · 150 mm</option><option value=200 selected>8 英寸 · 200 mm</option><option value=300>12 英寸 · 300 mm</option><option value=0>自定义直径（mm）</option></select>
+<input hidden id=mm aria-label="自定义直径 mm" type=number min=0 step=any value=200>
+<h2><label for=mode>测点位置</label></h2>
+<select id=mode><option value=auto>自动识别</option><option value=raw>原始坐标 · Sample ID</option><option value=ring>按文件顺序重建同心圆</option></select>
+<p id=layout></p><hr><label><input type=checkbox checked id=labels> 标注测量值</label>
+<p role=alert id=msg></p><hr>
+<details><summary>坐标与计算方法</summary><p>每次导入一片样品。读取 Sample ID 前两项或 X、Y 列，坐标单位为 mm。自动模式识别中心及逐圈增加的规则测序，遇到角度异常时按每圈从右侧逆时针重建。请核对仪器测序，其他布局可选原始坐标。</p><p>同心圆按角度和半径线性插值，最外圈向边缘延伸。散点采用反距离平方加权。圆点为测量值，连续颜色为估计值。无效行不参与统计。半极差比为 (最大−最小)/(最大+最小)。</p><p>RsC (Ω/sq) 为方块电阻。体电阻率 ρ 的单位为 Ω·cm。</p></details>
+</aside><section><div class=row><h1 id=title>晶圆分布图</h1><button id=save disabled>导出 PNG</button></div>
+<canvas id=map width=2400 height=2040 aria-label="晶圆分布及色标"></canvas>
+<p id=hint aria-live=polite></p>
+<footer><div>平均值<strong>—</strong></div><div>最小值<strong>—</strong></div><div>最大值<strong>—</strong></div><div>半极差比<strong>—</strong></div></footer></section></main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), C=$('map'), ctx=C.getContext('2d'), tau=Math.PI*2
+let simulated=false,rows=[],key='d',name='',points=[],ticket=0
+function parse(text){
+ const line=text.split(/\r?\n/).find(l=>/sample\s*id|rsc|d\s*\(/i.test(l))||''
+ const sep=line.includes('\t')?'\t':line.includes(';')?';':','
+ let table=[],row=[],s='',q=false
+ for(let i=0;i<=text.length;i++){
+  let c=text[i]??'\n'
+  if(c==='"'){if(q&&text[i+1]==='"'){s+='"';i++}else q=!q}
+  else if(!q&&(c===sep||c==='\n'||c==='\r')){
+   row.push(s.trim());s=''
+   if(c!==sep){if(row.some(Boolean))table.push(row);row=[]}
+  }else s+=c
+ }
+ if(q)throw Error('CSV 引号不完整，请检查文件。')
+ let start=table.findIndex(r=>r.some(v=>/^(sample\s*id|x(\s*\(mm\))?)$/i.test(v)))
+ if(start<0)throw Error('未找到 Sample ID 或 X、Y 列，请选择仪器 CSV。')
+ const idx=re=>table[start].findIndex(v=>re.test(v)),id=idx(/^sample\s*id$/i),x=idx(/^x\b/i),y=idx(/^y\b/i),d=idx(/^d\s*(\([aåÅ]\))?$/i),rs=idx(/^rsc\s*(\(|$)/i),valid=idx(/^valid$/i)
+ if(rs<0&&d<0)throw Error('缺少 d (A) 或 RsC (Ω/sq)，请检查列名。')
+ const num=v=>v?.trim()?Number(v):NaN
+ return table.slice(start+1).map((r,i)=>{
+  let m=r[id]?.match(/\(\s*([^,]+),\s*([^,)]+)/)
+  let X=num(m?m[1]:r[x]),Y=num(m?m[2]:r[y])
+  return {i:i+1,x:X,y:Y,r:Math.hypot(X,Y),d:num(r[d]),rs:num(r[rs]),ok:! /^(0|false|no|invalid)$/i.test(r[valid])}
+ })
+}
+function position(data){
+ let groups=[]
+ for(let p of data){
+  let g=groups.at(-1)
+  if(!g||Math.abs(g[0].r-p.r)>Math.max(.05,p.r*.016))groups.push([p])
+  else g.push(p)
+ }
+ const centered=groups[0][0].r<.01&&groups[0].length===1
+ let rings=groups.slice(centered?1:0)
+ const ordered=rings.length&&rings.every((g,i)=>g.length>=3&&g[0].r>0&&(!i||g[0].r>rings[i-1][0].r))
+ let hits=0,total=0
+ for(const g of rings)g.forEach((p,i)=>{
+  let a=tau*i/g.length
+  if(Math.hypot(p.x-p.r*Math.cos(a),p.y-p.r*Math.sin(a))<Math.max(.05,p.r*.015))hits++
+  total++
+ })
+ const regular=ordered&&centered&&rings.every((g,i)=>g.length===rings[0].length*(i+1))&&hits>=total*.55
+ let rebuild=$('mode').value==='ring'||($('mode').value==='auto'&&regular&&hits<total)
+ if(rebuild&&!ordered)throw Error('无法按行序区分各圈，请选择原始坐标。')
+ let usePolar=ordered&&centered&&(rebuild||hits===total)&&$('mode').value!=='raw'
+ if(rebuild||usePolar)for(let g of rings){
+  let R=g.map(p=>p.r).sort((a,b)=>a-b)[Math.floor(g.length/2)]
+  g.forEach((p,i)=>{p.x=R*Math.cos(tau*i/g.length);p.y=R*Math.sin(tau*i/g.length);p.r=R})
+ }
+ $('layout').textContent=(rebuild?'按顺序重建，请核对测序':usePolar?'规则同心圆':'原始坐标')+(usePolar||rebuild?' · '+groups.map(g=>g.length).join(' + '):'')
+ return usePolar?groups:null
+}
+
+const colors=['ec00ef','9000ff','2500ed','005fff','00eaff','00ff88','13f400','eaff00','ffac00','ff5700','ec0000'].map(s=>s.match(/../g).map(v=>parseInt(v,16)))
+function heat(R,groups,min,max){
+ let off=document.createElement('canvas'),n=groups?1000:Math.max(160,Math.min(780,Math.floor(Math.sqrt(35000000/points.length))))
+ off.width=off.height=n
+ let b=off.getContext('2d'),img=b.createImageData(n,n)
+ function angular(g,f){
+  let t=f*g.length,i=Math.floor(t)%g.length,w=t-Math.floor(t)
+  return g[i].v*(1-w)+g[(i+1)%g.length].v*w
+ }
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  let x=((i+.5)*2/n-1)*R,y=(1-(j+.5)*2/n)*R,r=Math.sqrt(x*x+y*y),v=0
+  if(r>R)continue
+  if(groups){
+   let f=(Math.atan2(y,x)/tau+1)%1,k=1
+   while(k<groups.length&&groups[k][0].r<r)k++
+   let g=groups[k-1],h=groups[k]
+   v=angular(g,f)
+   if(h)v+=(angular(h,f)-v)*(r-g[0].r)/(h[0].r-g[0].r)
+  }else{
+   let w=0
+   for(let p of points){let a=1/Math.max(1e-16,(x-p.x)**2+(y-p.y)**2);v+=a*p.v;w+=a}
+   v/=w
+  }
+  let t=max===min?5:Math.max(0,Math.min(10,10*(v-min)/(max-min))),l=Math.min(9,Math.floor(t)),o=(j*n+i)*4
+  for(let c=0;c<3;c++)img.data[o+c]=colors[l][c]+(colors[l+1][c]-colors[l][c])*(t-l)
+  img.data[o+3]=255
+ }
+ b.putImageData(img,0,0);ctx.drawImage(off,445,80,1840,1840)
+}
+function text(s,x,y,size,halo=false){
+ ctx.font='500 '+size+'px Arial, Microsoft YaHei, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
+ if(halo){ctx.lineWidth=6;ctx.strokeStyle='#ffffffef';ctx.strokeText(s,x,y)}
+ ctx.fillStyle='#142d39';ctx.fillText(s,x,y)
+}
+function render(error=''){
+ let rs=key==='rs',unit=rs?'Ω/sq':'Å',metric=rs?'方阻 RsC':'膜厚 d',digits=rs?4:1
+ $('field').textContent=rs?'RsC (Ω/sq) · 方块电阻':'d (A) · 膜厚，单位 Å'
+ for(let k of ['d','rs'])$(k).setAttribute('aria-pressed',key===k)
+ $('mm').hidden=$('size').value!=='0'
+ let R=Number($('mm').hidden?$('size').value:$('mm').value)/2
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,C.width,C.height)
+ $('save').disabled=true;points=[];$('msg').textContent='';$('layout').textContent='';$('hint').textContent=''
+ $('title').textContent=metric+' 分布图 · '+unit
+ document.querySelectorAll('strong').forEach(e=>e.textContent='—')
+ try{
+  if(error)throw Error(error)
+  if(!rows.length)throw Error('请导入 CSV 或查看模拟示例。')
+  if(!(R>0))throw Error('请输入大于零的直径。')
+  let data=rows.map(p=>({...p,v:p[key]})).filter(p=>Number.isFinite(p.r))
+  if(!data.length)throw Error('坐标无法读取，请检查 Sample ID 或 X、Y 列。')
+  let groups=position(data)
+  points=data.filter(p=>p.ok&&Number.isFinite(p.v))
+  if(!points.length)throw Error('没有有效的 '+metric+' 数据，请切换指标或检查文件。')
+  if(points.length!==data.length||data.length!==rows.length)groups=null
+  let outer=points.reduce((a,p)=>Math.max(a,p.r),0)
+  if(outer>R+.015)throw Error('测点超出样品，直径需至少 '+(2*outer).toFixed(2)+' mm，请调整尺寸。')
+  let vals=points.map(p=>p.v),min=vals.reduce((a,b)=>Math.min(a,b)),max=vals.reduce((a,b)=>Math.max(a,b)),mean=vals.reduce((a,b)=>a+b,0)/vals.length
+  let fmt=v=>v.toFixed(digits)
+  heat(R,groups,min,max)
+  let grad=ctx.createLinearGradient(0,1660,0,340)
+  colors.forEach((c,i)=>grad.addColorStop(i/10,'rgb('+c.join(',')+')'))
+  ctx.fillStyle=max===min?'#00ff88':grad;ctx.fillRect(72,340,46,1320)
+  text(unit,210,256,53)
+  for(let i=0;i<=10;i++)if(max!==min||i===5)text(fmt(max-(max-min)*i/10),257,340+132*i,49)
+  let placed=[];let font=Math.max(23,Math.min(rs?43:48,Math.floor(338/Math.sqrt(points.length))))
+  for(let p of points){
+   p.u=1365+920*p.x/R;p.w=1000-920*p.y/R
+   ctx.beginPath();ctx.arc(p.u,p.w,8,0,tau);ctx.fillStyle='#111c28';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='white';ctx.stroke()
+   if($('labels').checked)text(fmt(p.v),p.u,p.w+font*.83,font,true)
+  }
+  let method=groups?'极坐标插值':'反距离加权'
+  text((simulated?'模拟示例 · ':'')+metric+' ('+unit+')    ·    Ø '+R*2+' mm    ·    '+points.length+' 点    ·    '+method+( $('layout').textContent.startsWith('按')?'（重建）':''),1365,1990,42)
+  let stats=[mean.toFixed(digits+1),fmt(min),fmt(max),max+min>0?((max-min)/(max+min)*100).toFixed(2)+'%':'—']
+  document.querySelectorAll('strong').forEach((e,i)=>e.textContent=stats[i])
+  $('hint').textContent=points.length+' 个有效点 / '+rows.length+' 行 · '+method+' · 点击测点查看数值'
+  if(points.length<rows.length)$('msg').textContent='已排除 '+(rows.length-points.length)+' 行无效数据或缺失坐标，请核对原文件。'
+  $('save').disabled=false
+ }catch(e){
+  points=[];ctx.fillStyle='#f3f7f8';ctx.beginPath();ctx.arc(1200,970,810,0,tau);ctx.fill()
+  text(rows.length||error?'暂时无法绘图':'拖入仪器 CSV',1200,900,84)
+  text(rows.length||error?'请检查左侧设置或重新导入':'自动识别测点数量与坐标',1200,1050,52)
+  if(rows.length||error)$('msg').textContent=e.message
+ }
+}
+async function load(f){
+ if(!f)return
+ let readSequence=++ticket
+ try{
+  let buf=await f.arrayBuffer()
+  if(readSequence!==ticket)return
+  let bytes=new Uint8Array(buf),s=new TextDecoder(bytes[0]===255?'utf-16le':'utf-8').decode(buf)
+  if(s.includes('\uFFFD'))s=new TextDecoder('gb18030').decode(buf)
+  simulated=false;rows=parse(s);if(!rows.length)throw Error('未找到数据行，请重新选择文件。')
+  name=f.name.replace(/\.[^.]+$/,'');$('source').textContent=f.name+' · '+rows.length+' 行'
+  if(!rows.some(p=>Number.isFinite(p[key])))key=key==='d'?'rs':'d'
+  $('mode').value='auto';render()
+ }catch(e){rows=[];$('source').textContent=f.name;render(e.message)}
+}
+$('demo').onclick=()=>{
+ ticket++;simulated=true;name='Demo';rows=[]
+ for(let [n,r] of [[1,0],[8,29],[16,58],[24,87]])for(let j=0;j<n;j++){
+  let x=r*Math.cos(tau*j/n),y=r*Math.sin(tau*j/n),d=810+38*Math.cos(r/21)+y*.24+x*.12
+  rows.push({x,y,r,d,rs:970/d,i:rows.length+1,ok:true})
+ }
+ $('size').value=200;$('mode').value='auto';$('source').textContent='模拟示例 · 非实测数据';render()
+}
+$('open').onclick=()=>$('file').click()
+$('file').onchange=e=>{load(e.target.files[0]);e.target.value=''}
+window.ondragover=e=>e.preventDefault()
+window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])}
+for(let id of ['size','mm','mode','labels'])$(id).onchange=()=>render()
+for(let k of ['rs','d'])$(k).onclick=()=>{key=k;render()}
+C.onclick=e=>{
+ let rect=C.getBoundingClientRect(),x=(e.clientX-rect.left)*2400/rect.width,y=(e.clientY-rect.top)*2040/rect.height
+ let p=points.map(p=>[Math.hypot(p.u-x,p.w-y),p]).sort((a,b)=>a[0]-b[0])[0]
+ if(!p||p[0]>110)return
+ let v=p[1];$('hint').textContent='第 '+v.i+' 点 · ('+v.x.toFixed(2)+', '+v.y.toFixed(2)+') mm · '+v.v+(key==='d'?' Å':' Ω/sq')
+}
+$('save').onclick=()=>{let a=document.createElement('a');a.download=name+'_'+(key==='d'?'d':'RsC')+'.png';a.href=C.toDataURL();a.click()}
+render()
+</script></html>
+
+
