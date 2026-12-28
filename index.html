@@ -9,32 +9,50 @@ main{max-width:1212px;padding:0 16px;margin:26px auto;align-items:stretch;gap:20
 header a{color:white;text-decoration:none;border:1px solid #769299;padding:6px 13px;border-radius:6px;font-size:14px}header a:hover,header a:focus-visible{background:#23505c}header span{margin-left:auto}@media(max-width:550px){header span{display:none}}footer{row-gap:14px;font-variant-numeric:tabular-nums}footer strong{font-size:clamp(16px,1.5vw,20px)}
 @media(max-width:1050px){footer{grid-template-columns:repeat(2,1fr)}}
 </style>
-<header><b><i></i>Wafer Map</b><span>本地处理 · 文件不会上传</span><a href="https://alexstyhuang.github.io/">← 返回主页</a></header>
+<style>
+body{background:#f3f6f8;color:#192f41;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;accent-color:#00796e}
+header.lab{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#142c3e;padding:14px 4%;color:white;font-size:15px;justify-content:flex-start}
+.lab b{width:auto;font-size:21px;white-space:nowrap}header.lab svg{display:block;width:32px;height:32px;flex:none}.lab small{color:#bdd5df;font-size:13px;margin-right:auto}
+header.lab a{color:white;font-size:14px;line-height:22px;border:1px solid #829aaa;border-radius:7px;text-decoration:none;padding:6px 12px;white-space:nowrap}
+header.lab a:hover,header.lab a:focus-visible{background:#285165;color:white}
+main{width:94%;max-width:1480px;margin:22px auto;padding:0}
+button,select,input:not([type=checkbox]):not([type=range]){font-family:inherit;border-radius:7px}
+button,select{font-size:14px}button.primary,button.primary:hover,#open{background:#00796e;color:white;border-color:#00796e}
+section,article,aside{border-radius:12px;border-color:#dbe4e9}
+@media(max-width:850px){header.lab small{display:none}.lab b{margin-right:auto}header.lab{gap:7px;padding:12px 3%}header.lab a{font-size:13px;padding:5px 8px}.lab b{font-size:18px}header.lab svg{width:25px}}
+@media(max-width:365px){header.lab svg{display:none}}
+</style><header class="lab"><svg viewBox="0 0 36 36" fill="none" stroke="#5ae0c6" stroke-width="2" aria-hidden="true"><path d="M2 13L18 4 34 13 18 22Z M2 19L18 28 34 19 M2 25L18 34 34 25"/></svg><b>Wafer Map</b><small>本地处理 · 文件不会上传</small><a href="#guide" id="help">使用说明</a><a href="https://alexstyhuang.github.io/">返回主页</a></header>
 <main><aside>
-<input hidden type=file id=file accept=".csv,.txt,.tsv"><button id=open>＋　导入仪器 CSV</button>
-<p id=source>也可将文件拖到页面中</p><button id=demo>查看模拟示例</button>
+<input hidden type=file id=file accept=".csv,.txt,.tsv,.xlsx,.xls,.xlsm"><button id=open>导入 CSV / Excel</button>
+<button id="paste" style="margin-top:9px">读取剪贴板</button>
+<div id="fallback" hidden><p>浏览器无法直接读取，请在下方粘贴表格，再点击导入。</p><textarea id="input" aria-label="粘贴表格" rows="4" style="width:100%"></textarea><button id="apply">导入粘贴内容</button></div>
+<p id=source>也可拖入文件或按 Ctrl+V 粘贴表格</p><button id=demo>查看模拟示例</button>
 <h2>绘图指标</h2><nav><button id=d aria-pressed=true>膜厚 d</button><button id=rs aria-pressed=false>方阻 RsC</button></nav>
 <p id=field></p>
 <select hidden id=manual aria-label="原始膜厚单位"><option value="">请选择原始膜厚单位</option><option>Å</option><option>nm</option></select>
 <h2><label for=size>样品直径</label></h2>
-<select id=size><option value=50.8>2 英寸 · 50.8 mm</option><option value=76.2>3 英寸 · 76.2 mm</option><option value=100>4 英寸 · 100 mm</option><option value=125>5 英寸 · 125 mm</option><option value=150>6 英寸 · 150 mm</option><option value=200 selected>8 英寸 · 200 mm</option><option value=300>12 英寸 · 300 mm</option><option value=0>自定义直径（mm）</option></select>
-<input hidden id=mm aria-label="自定义直径 mm" type=number min=0 step=any value=200>
+<select id=size><option value="auto" selected>自动 · 按测点范围推断</option><option value=50.8>2 英寸 · 50.8 mm</option><option value=76.2>3 英寸 · 76.2 mm</option><option value=100>4 英寸 · 100 mm</option><option value=125>5 英寸 · 125 mm</option><option value=150>6 英寸 · 150 mm</option><option value=200>8 英寸 · 200 mm</option><option value=300>12 英寸 · 300 mm</option><option value=0>自定义直径（mm）</option></select>
+<p id="estimate"></p><input hidden id=mm aria-label="自定义直径 mm" type=number min=0 step=any value=200>
 <h2><label for=mode>测点位置</label></h2>
-<select id=mode><option value=auto>自动识别</option><option value=raw>原始坐标 · Sample ID</option><option value=ring>按文件顺序重建同心圆</option></select>
+<select id=mode><option value=auto>自动识别</option><option value=raw>原始坐标 · X / Y</option><option value=ring>按文件顺序重建同心圆</option></select>
 <p id=layout></p><hr><label><input type=checkbox checked id=labels> 标注测量值</label>
 <p role=alert id=msg></p><hr>
-<details><summary>坐标与计算方法</summary><p>每次导入一片样品。读取 Sample ID 前两项或 X、Y 列，坐标单位为 mm。自动模式识别中心及逐圈增加的规则测序，遇到角度异常时按每圈从右侧逆时针重建。请核对仪器测序，其他布局可选原始坐标。</p><p>同心圆按角度和半径线性插值，最外圈向边缘延伸。散点采用反距离平方加权。圆点为测量值，连续颜色为估计值。无效行不参与统计。标准差按样本标准差计算（分母 n−1），标准差均匀性 Uniformity_StdDev 为 ±(样本标准差 / 平均值) × 100%。少于两个有效点时两项均显示 —，平均值为零时均匀性显示 —。半极差比为 (最大−最小)/(最大+最小)。</p><p>RsC (Ω/sq) 为方块电阻。体电阻率 ρ 的单位为 Ω·cm。</p></details>
+<details id="guide"><summary>使用说明与计算方法</summary><p>导入仪器 CSV 或 Excel（.xlsx、.xls、.xlsm）。也可复制含标题、X、Y、Z 表头的数据后读取剪贴板。Excel 取首张匹配的工作表。椭偏 Z 为膜厚，单位取自表头或标题，cm 坐标乘 10 转为 mm。</p><p>自动直径按离圆心最远的有效测点推断，取能覆盖测点的最小预设直径。若未测到边缘，请手动核对。直径仅改变显示边界。</p><p>每次导入一片样品。读取 Sample ID 前两项或 X、Y 列，坐标未标单位时按 mm 读取。自动模式识别中心及逐圈增加的规则测序，遇到角度异常时按每圈从右侧逆时针重建。请核对仪器测序，其他布局可选原始坐标。</p><p>同心圆按角度和半径线性插值，最外圈向边缘延伸。散点采用反距离平方加权。圆点为测量值，连续颜色为估计值。无效行不参与统计。标准差按样本标准差计算（分母 n−1），标准差均匀性 Uniformity_StdDev 为 ±(样本标准差 / 平均值) × 100%。少于两个有效点时两项均显示 —，平均值为零时均匀性显示 —。半极差比为 (最大−最小)/(最大+最小)。</p><p>RsC (Ω/sq) 为方块电阻。体电阻率 ρ 的单位为 Ω·cm。</p></details>
 </aside><section><div class=row><h1 id=title>晶圆分布图</h1><button id=save disabled>导出 PNG</button></div>
 <canvas id=map width=2400 height=2040 aria-label="晶圆分布及色标"></canvas>
 <p id=hint aria-live=polite></p>
 <footer><div>样品直径<strong>—</strong></div><div>最小值<strong>—</strong></div><div>最大值<strong>—</strong></div><div>平均值<strong>—</strong></div><div>标准差<strong>—</strong></div><div>极差<strong>—</strong></div><div>标准差均匀性<strong>—</strong></div><div>半极差比<strong>—</strong></div></footer></section></main>
+<script src="vendor/xlsx.min.js"></script>
 <script>
 'use strict'
 const $=id=>document.getElementById(id), C=$('map'), ctx=C.getContext('2d'), tau=Math.PI*2
 let detected='',column=''
 let simulated=false,rows=[],key='d',name='',points=[],ticket=0
+let ellips=false
 function parse(text){
- const line=text.split(/\r?\n/).find(l=>/sample\s*id|rsc|d\s*\(/i.test(l))||''
+ text=text.trim().replace(/\r\n?/g,'\n')
+ if(/^\s*\|/m.test(text))text=text.split('\n').filter(l=>!/^[\s|:-]+$/.test(l)).map(l=>l.trim().replace(/^\||\|$/g,'').split('|').map(v=>v.trim()).join('\t')).join('\n')
+ const line=text.split(/\r?\n/).find(l=>/sample\s*id|rsc|d\s*\(|\bx\b.*\by\b/i.test(l))||''
  const sep=line.includes('\t')?'\t':line.includes(';')?';':','
  let table=[],row=[],s='',q=false
  for(let i=0;i<=text.length;i++){
@@ -46,21 +64,33 @@ function parse(text){
   }else s+=c
  }
  if(q)throw Error('CSV 引号不完整，请检查文件。')
- let start=table.findIndex(r=>r.some(v=>/^(sample\s*id|x(\s*\(mm\))?)$/i.test(v)))
- if(start<0)throw Error('未找到 Sample ID 或 X、Y 列，请选择仪器 CSV。')
- const idx=re=>table[start].findIndex(v=>re.test(v)),id=idx(/^sample\s*id$/i),x=idx(/^x\b/i),y=idx(/^y\b/i),d=table[start].findIndex(v=>/^d(?:nm|a|å|angstroms?|纳米|埃)?$/i.test(v.normalize('NFKC').replace(/[\s()[\]_/]/g,''))),rs=idx(/^rsc\s*(\(|$)/i),valid=idx(/^valid$/i)
- column=table[start][d]||''
- detected=/nm|纳米/i.test(column)?'nm':/[aåÅ埃]/i.test(column)?'Å':''
+ return decodeTable(table)
+}
+function decodeTable(table){
+ const norm=v=>String(v??'').normalize('NFKC').trim().replace(/[\s()[\]_/]/g,'').toLowerCase()
+ const start=table.findIndex(r=>r.some(v=>norm(v)==='sampleid')||(r.some(v=>/^x(cm|mm)?$/.test(norm(v)))&&r.some(v=>/^y(cm|mm)?$/.test(norm(v)))))
+ if(start<0)throw Error('找不到 Sample ID 或 X、Y 表头。请连同标题和列名一起导入。')
+ const head=table[start],idx=re=>head.findIndex(v=>re.test(norm(v)))
+ const id=idx(/^sampleid$/),x=idx(/^x(cm|mm)?$/),y=idx(/^y(cm|mm)?$/),z=idx(/^z(nm|å|a|埃|纳米)?$/),rs=idx(/^rsc/),valid=idx(/^valid$/)
+ let d=idx(/^d(nm|a|å|angstroms?|纳米|埃)?$/)
+ ellips=d<0&&z>=0&&x>=0&&y>=0
+ if(ellips)d=z
+ const title=table.slice(0,start).flat().find(v=>/thickness|膜厚/i.test(v))||''
+ column=head[d]||''
+ const unitText=ellips&&norm(column)==='z'?title:column
+ detected=/nm|纳米/i.test(unitText)?'nm':/Å|Å|埃|angstrom|\bA\b/i.test(unitText)?'Å':''
  $('manual').value=''
- if(rs<0&&d<0)throw Error('缺少膜厚 d (A)、d (nm) 或 RsC (Ω/sq)，请检查列名。')
+ if(rs<0&&d<0)throw Error('缺少膜厚 d、椭偏 Z 或方阻 RsC 列，请检查表头。')
+ const scale=i=>norm(head[i]).endsWith('cm')?10:1
  const num=v=>v?.trim()?Number(v):NaN
  return table.slice(start+1).map((r,i)=>{
-  let m=r[id]?.match(/\(\s*([^,]+),\s*([^,)]+)/)
-  let X=num(m?m[1]:r[x]),Y=num(m?m[2]:r[y])
+  let m=!ellips&&r[id]?.match(/\(\s*([^,]+),\s*([^,)]+)/)
+  let X=m?num(m[1]):num(r[x])*scale(x),Y=m?num(m[2]):num(r[y])*scale(y)
   return {i:i+1,x:X,y:Y,r:Math.hypot(X,Y),d:num(r[d]),rs:num(r[rs]),ok:! /^(0|false|no|invalid)$/i.test(r[valid])}
  })
 }
 function position(data){
+ if(ellips){$('layout').textContent='椭偏 · 原始 X、Y 坐标（mm）';return null}
  let groups=[]
  for(let p of data){
   let g=groups.at(-1)
@@ -129,15 +159,23 @@ function render(error=''){
  $('manual').hidden=!!(rs||detected||!column||!rows.length)
  for(let k of ['d','rs'])$(k).setAttribute('aria-pressed',key===k)
  $('mm').hidden=$('size').value!=='0'
- let R=Number($('mm').hidden?$('size').value:$('mm').value)/2
+ const auto=$('size').value==='auto'
+ const outerRadius=rows.reduce((r,p)=>p.ok&&Number.isFinite(p.r)&&(Number.isFinite(p.d)||Number.isFinite(p.rs))?Math.max(r,p.r):r,0)
+ const diam=[50.8,76.2,100,125,150,200,300].find(v=>v>=2*outerRadius-1e-6)||Math.ceil(2*outerRadius)
+ let R=auto?diam/2:Number($('mm').hidden?$('size').value:$('mm').value)/2
+ $('estimate').textContent=rows.length&&auto&&outerRadius?'推断 Ø '+diam+' mm · 最大半径 '+outerRadius.toFixed(2)+' mm':''
+ $('mode').disabled=ellips&&rows.length>0
+ $('rs').disabled=rows.length>0&&!rows.some(p=>p.ok&&Number.isFinite(p.rs))
+ if($('rs').disabled)$('field').textContent+=' · 无方阻数据'
  ctx.fillStyle='#fff';ctx.fillRect(0,0,C.width,C.height)
  $('save').disabled=true;points=[];$('msg').textContent='';$('layout').textContent='';$('hint').textContent=''
  $('title').textContent=metric+' 分布图 · '+unit
  document.querySelectorAll('strong').forEach(e=>e.textContent='—')
  try{
   if(error)throw Error(error)
-  if(!rows.length)throw Error('请导入 CSV 或查看模拟示例。')
-  if(!rs&&column&&!unit)throw Error('请先选择 CSV 中 d 列的原始单位。')
+  if(!rows.length)throw Error('请导入文件、粘贴表格或查看模拟示例。')
+  if(!rs&&column&&!unit)throw Error('请选择原始膜厚单位。')
+  if(auto&&!outerRadius)throw Error('没有离心测点，无法推断直径，请手动选择尺寸。')
   if(!(R>0))throw Error('请输入大于零的直径。')
   let data=rows.map(p=>({...p,v:p[key]})).filter(p=>Number.isFinite(p.r))
   if(!data.length)throw Error('坐标无法读取，请检查 Sample ID 或 X、Y 列。')
@@ -155,11 +193,26 @@ function render(error=''){
   ctx.fillStyle=max===min?'#00ff88':grad;ctx.fillRect(72,340,46,1320)
   text(unit,210,256,53)
   for(let i=0;i<=10;i++)if(max!==min||i===5)text(fmt(max-(max-min)*i/10),257,340+132*i,49)
-  let placed=[];let font=Math.max(23,Math.min(rs?43:48,Math.floor(338/Math.sqrt(points.length))))
+  const placed=[],font=Math.max(23,Math.min(ellips?42:rs?43:48,Math.floor(338/Math.sqrt(points.length))))
+  for(const p of points){p.u=1365+920*p.x/R;p.w=1000-920*p.y/R}
   for(let p of points){
-   p.u=1365+920*p.x/R;p.w=1000-920*p.y/R
+
    ctx.beginPath();ctx.arc(p.u,p.w,8,0,tau);ctx.fillStyle='#111c28';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='white';ctx.stroke()
-   if($('labels').checked)text(fmt(p.v),p.u,p.w+font*.83,font,true)
+   if($('labels').checked){
+    const label=fmt(p.v)
+    ctx.font=font+'px Arial'
+    const half=ctx.measureText(label).width/2+7
+    const choices=[[0,1],[0,-1],[.45,1],[-.45,1],[.45,-1],[-.45,-1],[1.2,0],[-1.2,0],[0,2],[0,-2],[1,1],[-1,1],[1,-1],[-1,-1]]
+    const [x,y]=choices.map(([dx,dy])=>[p.u+dx*half,p.w+dy*font]).find(([x,y])=>
+     x-half>370&&x+half<2398&&y>font/2&&y<1935&&
+     !placed.some(q=>Math.abs(x-q.x)<half+q.half&&Math.abs(y-q.y)<font*1.08)&&
+     !points.some(q=>Math.abs(x-q.u)<half+6&&Math.abs(y-q.w)<font*.73)
+    )||[p.u,p.w+font]
+    if(Math.hypot(x-p.u,y-p.w)>font*1.4){
+     ctx.beginPath();ctx.moveTo(p.u,p.w);ctx.lineTo(x,y);ctx.strokeStyle='#263844';ctx.lineWidth=2;ctx.stroke()
+    }
+    placed.push({x,y,half});text(label,x,y,font,true)
+   }
   }
   let method=groups?'极坐标插值':'反距离加权'
   text((simulated?'模拟示例 · ':'')+metric+' ('+unit+')    ·    Ø '+R*2+' mm    ·    '+points.length+' 点    ·    '+method+( $('layout').textContent.startsWith('按')?'（重建）':''),1365,1990,42)
@@ -174,7 +227,7 @@ function render(error=''){
   $('save').disabled=false
  }catch(e){
   points=[];ctx.fillStyle='#f3f7f8';ctx.beginPath();ctx.arc(1200,970,810,0,tau);ctx.fill()
-  text(rows.length||error?'暂时无法绘图':'拖入仪器 CSV',1200,900,84)
+  text(rows.length||error?'暂时无法绘图':'导入 CSV / Excel',1200,900,84)
   text(rows.length||error?'请检查左侧设置或重新导入':'自动识别测点数量与坐标',1200,1050,52)
   if(rows.length||error)$('msg').textContent=e.message
  }
@@ -185,25 +238,56 @@ async function load(f){
  try{
   let buf=await f.arrayBuffer()
   if(readSequence!==ticket)return
+  simulated=false
+  if(/\.xls[xm]?$/i.test(f.name)){
+   if(!window.XLSX)throw Error('Excel 组件未加载，请重新打开网页或粘贴表格。')
+   const book=XLSX.read(buf,{type:'array',cellFormula:false,cellHTML:false})
+   let problem
+   rows=[]
+   for(const sheet of book.SheetNames){
+    try{
+     const table=XLSX.utils.sheet_to_json(book.Sheets[sheet],{header:1,raw:true,blankrows:false,defval:''}).map(r=>r.map(v=>String(v).trim()))
+     const parsed=decodeTable(table)
+     if(parsed.some(p=>Number.isFinite(p.r)&&(Number.isFinite(p.d)||Number.isFinite(p.rs)))){rows=parsed;break}
+    }catch(e){problem=e}
+   }
+   if(!rows.length)throw problem||Error('工作簿中未找到有效的测量表格。')
+  }else{
   let bytes=new Uint8Array(buf),s=new TextDecoder(bytes[0]===255?'utf-16le':'utf-8').decode(buf)
   if(s.includes('\uFFFD')){
    const gb=new TextDecoder('gb18030').decode(buf)
    s=/\bd\s*[(\[]\s*[Åå]/.test(new TextDecoder('windows-1252').decode(buf))?new TextDecoder('windows-1252').decode(buf):gb
   }
-  simulated=false;rows=parse(s);if(!rows.length)throw Error('未找到数据行，请重新选择文件。')
+  rows=parse(s)}
+  if(!rows.length)throw Error('未找到数据行，请重新选择文件。')
   name=f.name.replace(/\.[^.]+$/,'');$('source').textContent=f.name+' · '+rows.length+' 行'
+  if(ellips||!rows.some(p=>p.ok&&Number.isFinite(p.rs)))key='d'
   if(!rows.some(p=>Number.isFinite(p[key])))key=key==='d'?'rs':'d'
-  $('mode').value='auto';render()
+  $('mode').value=ellips?'raw':'auto';$('size').value='auto';$('fallback').hidden=true;render()
  }catch(e){rows=[];$('source').textContent=f.name;render(e.message)}
 }
 $('demo').onclick=()=>{
- ticket++;detected='Å';column='d (A)';simulated=true;name='Demo';rows=[]
+ ticket++;ellips=false;detected='Å';column='d (A)';simulated=true;name='Demo';rows=[]
  for(let [n,r] of [[1,0],[8,29],[16,58],[24,87]])for(let j=0;j<n;j++){
   let x=r*Math.cos(tau*j/n),y=r*Math.sin(tau*j/n),d=810+38*Math.cos(r/21)+y*.24+x*.12
   rows.push({x,y,r,d,rs:970/d,i:rows.length+1,ok:true})
  }
- $('size').value=200;$('mode').value='auto';$('source').textContent='模拟示例 · 非实测数据';render()
+ $('size').value='auto';$('mode').value='auto';$('source').textContent='模拟示例 · 非实测数据';render()
 }
+$('help').onclick=()=>{$('guide').open=true}
+function pasteText(t){
+ if(!t?.trim()){$('fallback').hidden=false;$('input').focus();return}
+ load(new File([t],'剪贴板.tsv',{type:'text/plain'}))
+}
+$('paste').onclick=async()=>{
+ try{pasteText(await navigator.clipboard.readText())}catch{$('fallback').hidden=false;$('input').focus()}
+}
+$('apply').onclick=()=>pasteText($('input').value)
+window.addEventListener('paste',e=>{
+ if(e.target.matches?.('input,textarea'))return
+ const t=e.clipboardData?.getData('text/plain')
+ if(t){e.preventDefault();pasteText(t)}
+})
 $('open').onclick=()=>$('file').click()
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''}
 window.ondragover=e=>e.preventDefault()
