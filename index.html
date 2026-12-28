@@ -35,9 +35,11 @@ section,article,aside{border-radius:12px;border-color:#dbe4e9}
 <p id="estimate"></p><input hidden id=mm aria-label="自定义直径 mm" type=number min=0 step=any value=200>
 <h2><label for=mode>测点位置</label></h2>
 <select id=mode><option value=auto>自动识别</option><option value=raw>原始坐标 · X / Y</option><option value=ring>按文件顺序重建同心圆</option></select>
-<p id=layout></p><hr><label><input type=checkbox checked id=labels> 标注测量值</label>
+<p id=layout></p>
+<div hidden id=interpBox><h2><label for=interp>椭偏颜色插值</label></h2>
+<select id=interp><option value="smooth">二维薄板样条</option><option value="polar">极坐标插值</option><option value="idw">反距离加权</option></select></div><hr><label><input type=checkbox checked id=labels> 标注测量值</label>
 <p role=alert id=msg></p><hr>
-<details id="guide"><summary>使用说明与计算方法</summary><p>导入仪器 CSV 或 Excel（.xlsx、.xls、.xlsm）。也可复制含标题、X、Y、Z 表头的数据后读取剪贴板。Excel 取首张匹配的工作表。椭偏 Z 为膜厚，单位取自表头或标题，cm 坐标乘 10 转为 mm。</p><p>自动直径按离圆心最远的有效测点推断，取能覆盖测点的最小预设直径。若未测到边缘，请手动核对。直径仅改变显示边界。</p><p>每次导入一片样品。读取 Sample ID 前两项或 X、Y 列，坐标未标单位时按 mm 读取。自动模式识别中心及逐圈增加的规则测序，遇到角度异常时按每圈从右侧逆时针重建。请核对仪器测序，其他布局可选原始坐标。</p><p>同心圆按角度和半径线性插值，最外圈向边缘延伸。椭偏测点能按角度分层时，按实测半径线性插值，角向采用保形三次插值，最外层向边缘延伸。其他散点采用反距离平方加权。圆点为测量值，连续颜色为估计值。无效行不参与统计。标准差按样本标准差计算（分母 n−1），标准差均匀性 Uniformity_StdDev 为 ±(样本标准差 / 平均值) × 100%。少于两个有效点时两项均显示 —，平均值为零时均匀性显示 —。半极差比为 (最大−最小)/(最大+最小)。</p><p>RsC (Ω/sq) 为方块电阻。体电阻率 ρ 的单位为 Ω·cm。</p></details>
+<details id="guide"><summary>使用说明与计算方法</summary><p>导入仪器 CSV 或 Excel（.xlsx、.xls、.xlsm）。也可复制含标题、X、Y、Z 表头的数据后读取剪贴板。Excel 取首张匹配的工作表。椭偏 Z 为膜厚，单位取自表头或标题，cm 坐标乘 10 转为 mm。</p><p>自动直径按离圆心最远的有效测点推断，取能覆盖测点的最小预设直径。若未测到边缘，请手动核对。直径仅改变显示边界。</p><p>每次导入一片样品。读取 Sample ID 前两项或 X、Y 列，坐标未标单位时按 mm 读取。自动模式识别中心及逐圈增加的规则测序，遇到角度异常时按每圈从右侧逆时针重建。请核对仪器测序，其他布局可选原始坐标。</p><p>同心圆按角度和半径线性插值，最外圈向边缘延伸。椭偏默认按 X、Y 拟合薄板样条，测区外为外推，超出实测范围的颜色按色标端点显示。超过 400 点或矩阵退化时自动回退。选择极坐标插值且测点能按角度分层时，按实测半径线性插值，角向采用保形三次插值，最外层向边缘延伸。其他散点采用反距离平方加权。圆点为测量值，连续颜色为估计值。无效行不参与统计。标准差按样本标准差计算（分母 n−1），标准差均匀性 Uniformity_StdDev 为 ±(样本标准差 / 平均值) × 100%。少于两个有效点时两项均显示 —，平均值为零时均匀性显示 —。半极差比为 (最大−最小)/(最大+最小)。</p><p>RsC (Ω/sq) 为方块电阻。体电阻率 ρ 的单位为 Ω·cm。</p></details>
 </aside><section><div class=row><h1 id=title>晶圆分布图</h1><button id=save disabled>导出 PNG</button></div>
 <canvas id=map width=2400 height=2040 aria-label="晶圆分布及色标"></canvas>
 <p id=hint aria-live=polite></p>
@@ -176,8 +178,47 @@ function polarSurface(data){
   return prevV
  }
 }
-function heat(R,groups,min,max,surface){
- let off=document.createElement('canvas'),n=groups||surface?1000:Math.max(160,Math.min(780,Math.floor(Math.sqrt(35000000/points.length))))
+// Thin-plate spline with affine terms. Normalize distances before pivoting.
+function thinPlate(data){
+ const n=data.length,N=n+3
+ if(n<3||n>400)return null
+ const scale=Math.max(...data.map(p=>p.r))
+ if(!scale)return null
+ const xs=data.map(p=>p.x/scale),ys=data.map(p=>p.y/scale)
+ const K=d=>d>0?d*Math.log(d):0
+ const A=Array.from({length:N},()=>new Float64Array(N+1))
+ for(let i=0;i<n;i++){
+  for(let j=0;j<i;j++)A[i][j]=A[j][i]=K((xs[i]-xs[j])**2+(ys[i]-ys[j])**2)
+  A[i][n]=A[n][i]=1
+  A[i][n+1]=A[n+1][i]=xs[i]
+  A[i][n+2]=A[n+2][i]=ys[i]
+  A[i][N]=data[i].v-data[0].v
+ }
+ for(let i=0;i<N;i++){
+  let k=i
+  for(let j=i+1;j<N;j++)if(Math.abs(A[j][i])>Math.abs(A[k][i]))k=j
+  if(Math.abs(A[k][i])<1e-11)return null
+  const tmp=A[i];A[i]=A[k];A[k]=tmp
+  for(let j=i+1;j<N;j++){
+   const f=A[j][i]/A[i][i]
+   for(let l=i+1;l<=N;l++)A[j][l]-=f*A[i][l]
+  }
+ }
+ const w=new Float64Array(N)
+ for(let i=N-1;i>=0;i--){
+  let t=A[i][N]
+  for(let j=i+1;j<N;j++)t-=A[i][j]*w[j]
+  w[i]=t/A[i][i]
+ }
+ return (x,y)=>{
+  x/=scale;y/=scale
+  let v=data[0].v+w[n]+x*w[n+1]+y*w[n+2]
+  for(let i=0;i<n;i++)v+=w[i]*K((x-xs[i])**2+(y-ys[i])**2)
+  return v
+ }
+}
+function heat(R,groups,min,max,surface,spline){
+ let off=document.createElement('canvas'),n=spline?Math.max(280,Math.min(800,Math.floor(Math.sqrt(21000000/points.length)))):groups||surface?1000:Math.max(160,Math.min(780,Math.floor(Math.sqrt(35000000/points.length))))
  off.width=off.height=n
  let b=off.getContext('2d'),img=b.createImageData(n,n)
  function angular(g,f){
@@ -187,7 +228,8 @@ function heat(R,groups,min,max,surface){
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   let x=((i+.5)*2/n-1)*R,y=(1-(j+.5)*2/n)*R,r=Math.sqrt(x*x+y*y),v=0
   if(r>R)continue
-  if(surface)v=surface(Math.atan2(y,x),r)
+  if(spline)v=spline(x,y)
+  else if(surface)v=surface(Math.atan2(y,x),r)
   else if(groups){
    let f=(Math.atan2(y,x)/tau+1)%1,k=1
    while(k<groups.length&&groups[k][0].r<r)k++
@@ -222,6 +264,7 @@ function render(error=''){
  const diam=[50.8,76.2,100,125,150,200,300].find(v=>v>=2*outerRadius-1e-6)||Math.ceil(2*outerRadius)
  let R=auto?diam/2:Number($('mm').hidden?$('size').value:$('mm').value)/2
  $('estimate').textContent=rows.length&&auto&&outerRadius?'推断 Ø '+diam+' mm · 最大半径 '+outerRadius.toFixed(2)+' mm':''
+ $('interpBox').hidden=!ellips||!rows.length
  $('mode').disabled=ellips&&rows.length>0
  $('rs').disabled=rows.length>0&&!rows.some(p=>p.ok&&Number.isFinite(p.rs))
  if($('rs').disabled)$('field').textContent+=' · 无方阻数据'
@@ -245,8 +288,10 @@ function render(error=''){
   if(outer>R+.015)throw Error('测点超出样品，直径需至少 '+(2*outer).toFixed(2)+' mm，请调整尺寸。')
   let vals=points.map(p=>p.v),min=vals.reduce((a,b)=>Math.min(a,b)),max=vals.reduce((a,b)=>Math.max(a,b)),mean=vals.reduce((a,b)=>a+b,0)/vals.length
   let fmt=v=>v.toFixed(digits)
-  const surface=ellips?polarSurface(points):null
-  heat(R,groups,min,max,surface)
+  const choice=ellips?$('interp').value:''
+  const spline=choice==='smooth'?thinPlate(points):null
+  const surface=ellips&&!spline&&choice!=='idw'?polarSurface(points):null
+  heat(R,groups,min,max,surface,spline)
   let grad=ctx.createLinearGradient(0,1660,0,340)
   colors.forEach((c,i)=>grad.addColorStop(i/10,'rgb('+c.join(',')+')'))
   ctx.fillStyle=max===min?'#00ff88':grad;ctx.fillRect(72,340,46,1320)
@@ -273,7 +318,7 @@ function render(error=''){
     placed.push({x,y,half});text(label,x,y,font,true)
    }
   }
-  let method=surface?'极坐标插值（实测半径）':groups?'极坐标插值':'反距离加权'
+  let method=spline?'二维薄板样条':surface?'极坐标插值（实测半径）':groups?'极坐标插值':'反距离加权'
   text((simulated?'模拟示例 · ':'')+metric+' ('+unit+')    ·    Ø '+R*2+' mm    ·    '+points.length+' 点    ·    '+method+( $('layout').textContent.startsWith('按')?'（重建）':''),1365,1990,42)
   const sd=vals.length>1?Math.sqrt(vals.reduce((sum,v)=>sum+(v-mean)**2,0)/(vals.length-1)):NaN
   const uniform=mean!==0&&Number.isFinite(sd)?'± '+(100*sd/Math.abs(mean)).toFixed(rs?2:1)+'%':'—'
@@ -351,7 +396,7 @@ $('open').onclick=()=>$('file').click()
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''}
 window.ondragover=e=>e.preventDefault()
 window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])}
-for(let id of ['size','mm','mode','labels','manual'])$(id).onchange=()=>render()
+for(let id of ['size','mm','mode','labels','manual','interp'])$(id).onchange=()=>render()
 for(let k of ['rs','d'])$(k).onclick=()=>{key=k;render()}
 C.onclick=e=>{
  let rect=C.getBoundingClientRect(),x=(e.clientX-rect.left)*2400/rect.width,y=(e.clientY-rect.top)*2040/rect.height
